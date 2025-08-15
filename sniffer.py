@@ -1,20 +1,32 @@
 import scapy.all as scapy
 from scapy.layers import http
+import customtkinter as tk
+import threading
 
-def sniff(interface):
-    scapy.sniff(iface=interface, store=False, prn=process_packet)
+stop_event = threading.Event()
+
+def stop():
+    stop_event.set()
+
+def sniff(interface, log : tk.CTkTextbox):
+    scapy.sniff(iface=interface, store=False, prn=lambda packet: process_packet(packet, log), stop_filter=lambda: stop_event.is_set())
+    
+    stop_event.clear()
+    print('stopped sniffing')
 
 def get_url(packet):
     return (packet[http.HTTPRequest].Host + packet[http.HTTPRequest].Path).decode('utf-8')
 
 
-def process_packet(packet):
+def process_packet(packet, log : tk.CTkTextbox):
     if packet.haslayer(http.HTTPRequest):
         url = get_url(packet)
-        print(f'http url is : {url}')
         cred = get_credentials(packet)
         if cred:
-            print(f'print possible credential information: {cred}')
+            log.insert(tk.END, f'http url is : {url}\n\n')
+            log.insert(tk.END, f'print possible credential information:\n{cred}\n\n')
+            log.update()
+
 
 
 
@@ -27,8 +39,3 @@ def get_credentials(packet):
             if keyword in field_load:
                 return field_load
                 
-
-sniff('Ethernet')
-
-# while True:
-#     pass
